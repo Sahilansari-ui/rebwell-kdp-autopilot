@@ -1,0 +1,45 @@
+name: RebWell KDP 3x Daily Autopilot
+
+on:
+  schedule:
+    # Din me 3 baar: 8:30 AM, 4:30 PM, 10:30 PM IST
+    - cron: '0 3,11,17 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  post-pin:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install packages
+        run: pip install requests pillow
+
+      - name: Generate AI Text and Image
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python autopilot.py generate
+
+      - name: Commit and Push Image to GitHub
+        run: |
+          git config user.name "RebWell Bot"
+          git config user.email "bot@rebwell.co"
+          git add pins/ latest_payload.json
+          git commit -m "Auto pin $(date -u +'%Y-%m-%d %H:%M')"
+          git push
+
+      - name: Wait for GitHub CDN and Send to Make Webhook
+        env:
+          MAKE_WEBHOOK_URL: ${{ secrets.MAKE_WEBHOOK_URL }}
+        run: |
+          sleep 15
+          python autopilot.py send
